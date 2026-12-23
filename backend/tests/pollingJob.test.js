@@ -33,6 +33,29 @@ describe("runPollingOnce", () => {
     expect(lockService.releasePollingLock).toHaveBeenCalledWith(lock);
   });
 
+  test("persists cursor only after successful ingestion", async () => {
+    const lock = { owner: "worker-cursor", leaseMs: 3000 };
+    lockService.acquirePollingLock.mockResolvedValue(lock);
+    lockService.releasePollingLock.mockResolvedValue(undefined);
+    const stateService = { get: jest.fn().mockResolvedValue("cursor-before"), save: jest.fn().mockResolvedValue(undefined) };
+    const connector = { supportsCursor: true, fetchEvents: jest.fn().mockResolvedValue({ events: [{ eventId: "evt-2" }], nextCursor: "cursor-after", pagesFetched: 2, hasMore: false }) };
+    ingestEvents.mockResolvedValue({ inserted: 1 });
+    await runPollingOnce({ connector, stateService });
+    expect(connector.fetchEvents).toHaveBeenCalledWith("cursor-before");
+    expect(stateService.save).toHaveBeenCalledWith("cursor-after");
+  });
+
+  test("does not advance cursor when ingestion fails", async () => {
+    const lock = { owner: "worker-cursor-fail", leaseMs: 3000 };
+    lockService.acquirePollingLock.mockResolvedValue(lock);
+    lockService.releasePollingLock.mockResolvedValue(undefined);
+    const stateService = { get: jest.fn().mockResolvedValue("cursor-before"), save: jest.fn() };
+    const connector = { supportsCursor: true, fetchEvents: jest.fn().mockResolvedValue({ events: [], nextCursor: "cursor-after" }) };
+    ingestEvents.mockRejectedValue(new Error("database unavailable"));
+    await expect(runPollingOnce({ connector, stateService })).rejects.toThrow("database unavailable");
+    expect(stateService.save).not.toHaveBeenCalled();
+  });
+
   test("releases lock when polling fails", async () => {
     const lock = { owner: "worker-2", leaseMs: 3000 };
     lockService.acquirePollingLock.mockResolvedValue(lock);
