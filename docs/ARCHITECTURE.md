@@ -15,4 +15,4 @@ The manual `POST /api/events/ingest` route requires an `Authorization: Bearer <t
 
 ## Current implementation boundary
 
-The current branch includes the backend foundation, mock event source, brute-force rule, basic sensitive-data scanner, event ingestion API, polling and a simple dashboard. Slack, Snowflake, provider-specific integrations and real remediation are not operational. The polling lock is process-local; multi-instance deployments need a distributed lock or a single scheduler worker. The current auth token is a simple shared secret, not a user identity or role-based access system.
+The current branch includes the backend foundation, mock event source, brute-force rule, basic sensitive-data scanner, event ingestion API, polling and a simple dashboard. Slack alert notifications are implemented through the Bot API when configured, but Slack slash commands, Snowflake, provider-specific integrations and real remediation are not operational. The polling lock is process-local; multi-instance deployments need a distributed lock or a single scheduler worker. The current auth token is a simple shared secret, not a user identity or role-based access system.
