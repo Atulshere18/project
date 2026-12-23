@@ -6,14 +6,14 @@ function validateReadOnlyQuery(sql) {
   }
 
   const normalized = sql.trim();
-  const withoutTrailingSemicolon = normalized.replace(/;\\s*$/, "");
+  const withoutTrailingSemicolon = normalized.replace(/;\s*$/, "");
   if (withoutTrailingSemicolon.includes(";")) {
     throw new Error("Only one SQL statement is allowed");
   }
-  if (!/^SELECT\\b/i.test(withoutTrailingSemicolon)) {
+  if (!/^SELECT\b/i.test(withoutTrailingSemicolon)) {
     throw new Error("Only SELECT statements are allowed");
   }
-  if (/\\b(INSERT|UPDATE|DELETE|MERGE|DROP|ALTER|CREATE|TRUNCATE|CALL|COPY|PUT|REMOVE|GRANT|REVOKE)\\b/i.test(withoutTrailingSemicolon)) {
+  if (/\b(INSERT|UPDATE|DELETE|MERGE|DROP|ALTER|CREATE|TRUNCATE|CALL|COPY|PUT|REMOVE|GRANT|REVOKE)\b/i.test(withoutTrailingSemicolon)) {
     throw new Error("Query contains a prohibited SQL operation");
   }
   return withoutTrailingSemicolon;
@@ -23,7 +23,7 @@ function getSnowflakeConfig() {
   const required = ["SNOWFLAKE_ACCOUNT", "SNOWFLAKE_USERNAME", "SNOWFLAKE_PASSWORD"];
   const missing = required.filter(key => !process.env[key]);
   if (missing.length) {
-    const error = new Error(`Snowflake is not configured: ${missing.join(", ")}`);
+    const error = new Error(\`Snowflake is not configured: \${missing.join(", ")}\`);
     error.code = "SNOWFLAKE_NOT_CONFIGURED";
     throw error;
   }
