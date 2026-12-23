@@ -12,6 +12,15 @@ async function getAlerts(req, res, next) {
   }
 }
 
+async function getAlertAudit(req, res, next) {
+  try {
+    const audit = await alertService.listAlertAudit(req.params.id, { limit: req.query.limit });
+    res.json({ audit, count: audit.length });
+  } catch (error) {
+    next(error);
+  }
+}
+
 async function patchAlertStatus(req, res, next) {
   try {
     const { status } = req.body || {};
@@ -29,4 +38,4 @@ async function patchAlertStatus(req, res, next) {
   }
 }
 
-module.exports = { getAlerts, patchAlertStatus };
+module.exports = { getAlerts, getAlertAudit, patchAlertStatus };
