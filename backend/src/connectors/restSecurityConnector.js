@@ -11,6 +11,7 @@ function createRestSecurityConnector({
   }
 
   return {
+    supportsCursor: true,
     async fetchEvents(initialCursor = null) {
       const events = [];
       let cursor = initialCursor;
