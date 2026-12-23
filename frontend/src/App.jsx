@@ -21,6 +21,8 @@ const formatDate = value => value ? new Date(value).toLocaleString() : "—";
 export default function App() {
   const [events, setEvents] = useState([]);
   const [alerts, setAlerts] = useState([]);
+  const [auditEntries, setAuditEntries] = useState([]);
+  const [auditLoading, setAuditLoading] = useState(false);
   const [status, setStatus] = useState("Connecting");
   const [filter, setFilter] = useState("ALL");
   const [search, setSearch] = useState("");
@@ -53,6 +55,17 @@ export default function App() {
   }, []);
 
   useEffect(() => { refresh(); }, [refresh]);
+
+  useEffect(() => {
+    if (!selected?._id) { setAuditEntries([]); return; }
+    let active = true;
+    setAuditLoading(true);
+    api.get(`/alerts/${selected._id}/audit?limit=100`)
+      .then(result => { if (active) setAuditEntries(result.data.audit || []); })
+      .catch(() => { if (active) setAuditEntries([]); })
+      .finally(() => { if (active) setAuditLoading(false); });
+    return () => { active = false; };
+  }, [selected?._id, selected?.status]);
 
   const visibleAlerts = useMemo(() => alerts.filter(alert => {
     const matchesStatus = filter === "ALL" || alert.status === filter;
@@ -147,6 +160,15 @@ export default function App() {
               </dl>
               <div className="evidence-heading"><h4>Detection evidence</h4><span>REDACTED</span></div>
               <pre className="evidence">{JSON.stringify(selected.evidence || {}, null, 2)}</pre>
+              <div className="timeline-heading"><h4>Investigation timeline</h4><span>{auditEntries.length} ACTIVITY ITEMS</span></div>
+              <div className="timeline-list">
+                {auditLoading ? <p className="timeline-empty">Loading activity…</p> : auditEntries.length ? auditEntries.map(entry => <div className="timeline-item" key={entry._id}>
+                  <span className="timeline-dot"/><div><b>{entry.action.replaceAll("_", " ")}</b><small>{entry.actor || "system"} · {formatDate(entry.createdAt)}</small>
+                  {entry.details?.previousStatus && <small>Status: {entry.details.previousStatus} → {entry.details.newStatus}</small>}
+                  {entry.details?.decision && <small>Decision: {entry.details.decision}</small>}
+                  </div>
+                </div>) : <p className="timeline-empty">No investigation activity recorded yet.</p>}
+              </div>
               <div className="status-actions"><p>Update investigation status</p>
                 <div className="action-buttons">
                   <button disabled={updating || selected.status === "INVESTIGATING"} onClick={() => changeStatus(selected, "INVESTIGATING")}><Search size={13}/> Investigate</button>
