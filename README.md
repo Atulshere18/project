@@ -6,7 +6,7 @@ A security-monitoring starter built to demonstrate event ingestion, scheduled po
 - Express API with health check and event listing.
 - Bearer-token protection for the manual event-ingestion endpoint.
 - MongoDB event, alert and audit-log models.
-- Mock security-event connector and scheduled polling.
+- Mock security-event connector and scheduled polling with MongoDB distributed lease locking and retry/backoff.
 - Event de-duplication using provider event IDs.
 - Authenticated alert listing and status transitions with audit-log entries.
 - Brute-force detection for repeated failed logins from the same user and IP.
@@ -51,6 +51,15 @@ curl -X POST http://localhost:5000/api/events/ingest \
 ```
 
 
+
+
+## Polling reliability
+
+The polling worker uses a MongoDB-backed lease lock so multiple API instances do not intentionally process the same scheduled poll concurrently. The worker renews its lease while running and releases it in a `finally` block. If a process crashes, the lease expires and another worker can acquire it. Event IDs remain uniquely indexed so ingestion is idempotent even if a retry or crash causes a poll to be repeated.
+
+Connector fetches use bounded exponential backoff with jitter. HTTP 408, 429, 5xx and network failures are retried up to `POLL_MAX_ATTEMPTS`; ordinary 4xx errors are not retried. A provider `Retry-After` value is respected when available.
+
+Settings: `POLL_MAX_ATTEMPTS`, `POLL_RETRY_BASE_MS`, `POLL_RETRY_MAX_MS`, and `POLL_LOCK_LEASE_MS`. The lock lease defaults to ten minutes. MongoDB must be shared by all API instances for the lock to coordinate them.
 
 ## Remediation approval workflow (simulation only)
 
