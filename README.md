@@ -56,6 +56,16 @@ curl -X POST http://localhost:5000/api/events/ingest \
 
 
 
+## Security analytics
+
+The overview dashboard includes client-side charts derived from the currently loaded data:
+
+- Seven-day event activity, split into successful and failed events. This is based on the latest 100 events returned by the events endpoint, so it is not a complete historical time series if more than 100 events exist.
+- Alert severity distribution across the latest 200 loaded alerts.
+- Top detection categories across the same loaded alert set.
+
+These charts are operational summaries, not long-term reporting. For production analytics, aggregate events server-side by time bucket and paginate or query by date range rather than relying on a limited client-side sample.
+
 ## Alert audit timeline
 
 The alert detail panel includes an investigation timeline backed by `GET /api/alerts/:id/audit`. It displays audit records associated with the selected alert, including status transitions and remediation review activity where those records target the alert ID. Status updates continue to be written to the audit log by the alert service.
