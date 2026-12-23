@@ -17,6 +17,11 @@ async function listAlerts({ status, limit = 50 } = {}) {
   return Alert.find(filter).sort({ createdAt: -1 }).limit(safeLimit).lean();
 }
 
+async function listAlertAudit(alertId, { limit = 100 } = {}) {
+  const safeLimit = Math.min(Math.max(Number(limit) || 100, 1), 200);
+  return AuditLog.find({ target: String(alertId) }).sort({ createdAt: -1 }).limit(safeLimit).lean();
+}
+
 async function updateAlertStatus({ alertId, status, actor = "api-user" }) {
   if (!STATUSES.includes(status)) {
     const error = new Error("Invalid alert status");
@@ -42,4 +47,4 @@ async function updateAlertStatus({ alertId, status, actor = "api-user" }) {
   return alert.toObject();
 }
 
-module.exports = { listAlerts, updateAlertStatus, STATUSES };
+module.exports = { listAlerts, listAlertAudit, updateAlertStatus, STATUSES };
