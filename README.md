@@ -14,7 +14,7 @@ A security-monitoring starter built to demonstrate event ingestion, scheduled po
 - Docker Compose configuration and Jest unit tests.
 
 ## Not yet implemented
-Slack slash commands, Snowflake queries, provider-specific production connectors, real account suspension/locking, distributed scheduler locks, and full alert-management workflows are not implemented yet. Slack alert delivery is implemented when bot token and channel ID are configured; it is skipped when credentials are absent. Do not treat the demo's mock connector or local detection as a production security control.
+Slack slash commands, provider-specific production connectors, real account suspension/locking, distributed scheduler locks, and full alert-management workflows are not implemented yet. Slack alert delivery is optional. Snowflake query execution is implemented when credentials are configured and is restricted to one SELECT statement. Do not treat the demo's mock connector or local detection as a production security control.
 
 ## Quick start
 1. Copy `backend/.env.example` to `backend/.env`.
