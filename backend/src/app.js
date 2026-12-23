@@ -5,6 +5,7 @@ const eventRoutes = require("./routes/eventRoutes");
 const snowflakeRoutes = require("./routes/snowflakeRoutes");
 const alertRoutes = require("./routes/alertRoutes");
 const slackRoutes = require("./routes/slackRoutes");
+const remediationRoutes = require("./routes/remediationRoutes");
 const { errorHandler } = require("./middleware/errorHandler");
 
 const app = express();
@@ -16,6 +17,7 @@ app.get("/api/health", (req, res) => res.json({ status: "ok", service: "workspac
 app.use("/api/events", eventRoutes);
 app.use("/api/alerts", alertRoutes);
 app.use("/api/slack", slackRoutes);
+app.use("/api/remediation", remediationRoutes);
 app.use("/api/integrations/snowflake", snowflakeRoutes);
 app.use(errorHandler);
 
