@@ -2,6 +2,7 @@ const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 const eventRoutes = require("./routes/eventRoutes");
+const snowflakeRoutes = require("./routes/snowflakeRoutes");
 const { errorHandler } = require("./middleware/errorHandler");
 
 const app = express();
@@ -11,6 +12,7 @@ app.use(express.json({ limit: "1mb" }));
 
 app.get("/api/health", (req, res) => res.json({ status: "ok", service: "workspace-sentinel" }));
 app.use("/api/events", eventRoutes);
+app.use("/api/integrations/snowflake", snowflakeRoutes);
 app.use(errorHandler);
 
 module.exports = app;
