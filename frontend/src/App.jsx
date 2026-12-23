@@ -1,53 +1,171 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import axios from "axios";
-import { ShieldCheck, RefreshCw, AlertTriangle, Activity, Database, CircleDot } from "lucide-react";
+import {
+  Activity, AlertCircle, AlertTriangle, Check, ChevronRight, CircleDot,
+  Clock3, Database, Filter, RefreshCw, Search, ShieldCheck, ShieldAlert,
+  XCircle
+} from "lucide-react";
 
-const api = axios.create({ baseURL: import.meta.env.VITE_API_URL || "http://localhost:5000/api" });
+const api = axios.create({
+  baseURL: import.meta.env.VITE_API_URL || "http://localhost:5000/api",
+  headers: import.meta.env.VITE_SENTINEL_API_TOKEN
+    ? { Authorization: `Bearer ${import.meta.env.VITE_SENTINEL_API_TOKEN}` }
+    : {}
+});
+
+const statuses = ["OPEN", "INVESTIGATING", "RESOLVED", "FALSE_POSITIVE"];
+const severityClass = value => `severity severity-${String(value || "LOW").toLowerCase()}`;
+const statusClass = value => `status-tag status-${String(value || "OPEN").toLowerCase()}`;
+const formatDate = value => value ? new Date(value).toLocaleString() : "—";
 
 export default function App() {
   const [events, setEvents] = useState([]);
+  const [alerts, setAlerts] = useState([]);
   const [status, setStatus] = useState("Connecting");
+  const [filter, setFilter] = useState("ALL");
+  const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [updating, setUpdating] = useState(false);
+  const [error, setError] = useState("");
 
-  async function refresh() {
+  const refresh = useCallback(async () => {
     setLoading(true);
+    setError("");
     try {
-      const [health, result] = await Promise.all([api.get("/health"), api.get("/events?limit=100")]);
-      setStatus(health.data.status);
-      setEvents(result.data.data || []);
-    } catch {
+      const [health, eventResult, alertResult] = await Promise.all([
+        api.get("/health"),
+        api.get("/events?limit=100"),
+        api.get("/alerts?limit=200")
+      ]);
+      setStatus(health.data.status === "ok" ? "Connected" : "Degraded");
+      setEvents(eventResult.data.data || []);
+      setAlerts(alertResult.data.alerts || []);
+      setSelected(current => current
+        ? (alertResult.data.alerts || []).find(item => item._id === current._id) || null
+        : null);
+    } catch (err) {
       setStatus("API unavailable");
-    } finally { setLoading(false); }
+      setError(err.response?.data?.error || err.message || "Unable to load security data");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { refresh(); }, [refresh]);
+
+  const visibleAlerts = useMemo(() => alerts.filter(alert => {
+    const matchesStatus = filter === "ALL" || alert.status === filter;
+    const haystack = [alert.title, alert.category, alert.userId, alert.ipAddress, alert.description]
+      .filter(Boolean).join(" ").toLowerCase();
+    return matchesStatus && haystack.includes(search.toLowerCase());
+  }), [alerts, filter, search]);
+
+  const counts = useMemo(() => ({
+    open: alerts.filter(a => a.status === "OPEN").length,
+    investigating: alerts.filter(a => a.status === "INVESTIGATING").length,
+    critical: alerts.filter(a => a.severity === "CRITICAL" && !["RESOLVED", "FALSE_POSITIVE"].includes(a.status)).length,
+    failed: events.filter(e => e.status === "FAILED").length
+  }), [alerts, events]);
+
+  async function changeStatus(alert, nextStatus) {
+    setUpdating(true);
+    setError("");
+    try {
+      const result = await api.patch(`/alerts/${alert._id}/status`, { status: nextStatus });
+      setAlerts(current => current.map(item => item._id === alert._id ? result.data.alert : item));
+      setSelected(result.data.alert);
+    } catch (err) {
+      setError(err.response?.data?.error || "Could not update alert status");
+    } finally {
+      setUpdating(false);
+    }
   }
 
-  useEffect(() => { refresh(); }, []);
-  const failed = events.filter(e => e.status === "FAILED").length;
-
-  return <main className="shell">
+  return <main className="app-shell">
     <aside className="sidebar">
-      <div className="brand"><ShieldCheck size={25}/><span>Workspace Sentinel</span></div>
-      <div className="nav active"><Activity size={17}/> Overview</div>
-      <div className="nav"><AlertTriangle size={17}/> Security events</div>
-      <div className="nav"><Database size={17}/> Integrations</div>
-      <div className="side-note">SECURITY OPERATIONS<br/><b>DEMO ENVIRONMENT</b></div>
-    </aside>
-    <section className="content">
-      <header><div><p className="eyebrow">SECURITY OPERATIONS CENTER</p><h1>Overview</h1><p className="muted">Workspace activity and detection status</p></div>
-        <button onClick={refresh} disabled={loading}><RefreshCw size={16}/> {loading ? "Refreshing" : "Refresh"}</button>
-      </header>
-      <div className="status"><CircleDot size={14}/> API status: <b>{status}</b> <span>• Mock event source</span></div>
-      <div className="metrics">
-        <article><span>Events collected</span><strong>{events.length}</strong><small>Latest 100 events</small></article>
-        <article><span>Failed logins</span><strong>{failed}</strong><small>Across displayed events</small></article>
-        <article><span>Detection rules</span><strong>1</strong><small>Brute-force detector enabled</small></article>
+      <div className="brand"><span className="brand-mark"><ShieldCheck size={21}/></span><span>Workspace Sentinel</span></div>
+      <p className="nav-label">WORKSPACE</p>
+      <div className="nav-item active"><Activity size={17}/> Overview</div>
+      <div className="nav-item"><ShieldAlert size={17}/> Alert investigation <span className="nav-count">{counts.open}</span></div>
+      <div className="nav-item"><Database size={17}/> Integrations</div>
+      <div className="sidebar-bottom">
+        <span className="environment-dot"/><span>DEMO ENVIRONMENT</span>
+        <p>Security operations console</p>
       </div>
-      <section className="panel">
-        <div className="panel-head"><div><h2>Recent security events</h2><p className="muted">Normalized events collected from the configured connector</p></div><span className="pill">LIVE API DATA</span></div>
-        <div className="table-wrap"><table><thead><tr><th>EVENT ID</th><th>TYPE</th><th>USER</th><th>IP ADDRESS</th><th>STATUS</th><th>TIMESTAMP</th></tr></thead>
-          <tbody>{events.map(e=><tr key={e.eventId}><td className="mono">{e.eventId}</td><td>{e.eventType}</td><td>{e.userId || "—"}</td><td className="mono">{e.ipAddress || "—"}</td><td><span className={e.status === "FAILED" ? "tag danger" : "tag"}>{e.status || "RECORDED"}</span></td><td>{new Date(e.timestamp).toLocaleString()}</td></tr>)}</tbody>
-        </table>{!events.length && <p className="empty">No events found. Start MongoDB and seed demo data.</p>}</div>
+    </aside>
+
+    <section className="main-content">
+      <header className="topbar">
+        <div><p className="eyebrow">SECURITY OPERATIONS CENTER</p><h1>Overview</h1><p className="subtitle">Monitor events, investigate detections and track response activity.</p></div>
+        <button className="refresh-button" onClick={refresh} disabled={loading}><RefreshCw size={15} className={loading ? "spin" : ""}/>{loading ? "Refreshing" : "Refresh data"}</button>
+      </header>
+
+      <div className={`connection-banner ${status === "Connected" ? "connected" : "disconnected"}`}>
+        <CircleDot size={14}/><span>API {status}</span><span className="banner-divider">/</span><span>Security event ingestion</span>
+        <span className="banner-time">Updated {new Date().toLocaleTimeString()}</span>
+      </div>
+      {error && <div className="error-banner"><AlertCircle size={16}/>{error}</div>}
+
+      <section className="metric-grid">
+        <article className="metric-card"><div className="metric-top"><span>Open alerts</span><AlertTriangle size={17}/></div><strong>{counts.open}</strong><small>Require investigation</small></article>
+        <article className="metric-card"><div className="metric-top"><span>Investigating</span><Search size={17}/></div><strong>{counts.investigating}</strong><small>Currently being reviewed</small></article>
+        <article className="metric-card"><div className="metric-top"><span>Critical alerts</span><ShieldAlert size={17}/></div><strong>{counts.critical}</strong><small>Unresolved critical severity</small></article>
+        <article className="metric-card"><div className="metric-top"><span>Failed logins</span><Activity size={17}/></div><strong>{counts.failed}</strong><small>In latest 100 events</small></article>
       </section>
-      <p className="footer">Workspace Sentinel · Interview demo · Remediation actions are simulated</p>
+
+      <section className="panel alerts-panel">
+        <div className="panel-heading">
+          <div><h2>Alert investigation</h2><p>Review detection evidence and update investigation status.</p></div>
+          <span className="record-count">{visibleAlerts.length} ALERTS</span>
+        </div>
+        <div className="toolbar">
+          <div className="search-box"><Search size={15}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search alerts, users or IPs"/></div>
+          <div className="filter-box"><Filter size={14}/><select value={filter} onChange={e => setFilter(e.target.value)}><option value="ALL">All statuses</option>{statuses.map(value => <option key={value} value={value}>{value.replace("_", " ")}</option>)}</select></div>
+        </div>
+        <div className="alert-layout">
+          <div className="alert-list">
+            {visibleAlerts.map(alert => <button key={alert._id} className={`alert-row ${selected?._id === alert._id ? "selected" : ""}`} onClick={() => setSelected(alert)}>
+              <span className={severityClass(alert.severity)}>{alert.severity || "LOW"}</span>
+              <span className="alert-main"><b>{alert.title}</b><small>{alert.category} · {alert.userId || "Unknown user"}</small><small>{formatDate(alert.createdAt)}</small></span>
+              <span className={statusClass(alert.status)}>{(alert.status || "OPEN").replace("_", " ")}</span>
+              <ChevronRight size={15}/>
+            </button>)}
+            {!visibleAlerts.length && <div className="empty-state"><ShieldCheck size={25}/><b>No matching alerts</b><span>Try another status filter or search term.</span></div>}
+          </div>
+          <aside className="detail-panel">
+            {selected ? <>
+              <div className="detail-heading"><div><p className="eyebrow">ALERT DETAILS</p><h3>{selected.title}</h3></div><span className={severityClass(selected.severity)}>{selected.severity}</span></div>
+              <p className="detail-description">{selected.description || "No description provided."}</p>
+              <dl className="detail-grid">
+                <div><dt>Category</dt><dd>{selected.category}</dd></div>
+                <div><dt>Status</dt><dd>{(selected.status || "OPEN").replace("_", " ")}</dd></div>
+                <div><dt>User</dt><dd>{selected.userId || "—"}</dd></div>
+                <div><dt>IP address</dt><dd className="mono">{selected.ipAddress || "—"}</dd></div>
+                <div><dt>Created</dt><dd>{formatDate(selected.createdAt)}</dd></div>
+                <div><dt>Alert ID</dt><dd className="mono">{selected._id}</dd></div>
+              </dl>
+              <div className="evidence-heading"><h4>Detection evidence</h4><span>REDACTED</span></div>
+              <pre className="evidence">{JSON.stringify(selected.evidence || {}, null, 2)}</pre>
+              <div className="status-actions"><p>Update investigation status</p>
+                <div className="action-buttons">
+                  <button disabled={updating || selected.status === "INVESTIGATING"} onClick={() => changeStatus(selected, "INVESTIGATING")}><Search size={13}/> Investigate</button>
+                  <button disabled={updating || selected.status === "RESOLVED"} onClick={() => changeStatus(selected, "RESOLVED")}><Check size={13}/> Resolve</button>
+                  <button disabled={updating || selected.status === "FALSE_POSITIVE"} onClick={() => changeStatus(selected, "FALSE_POSITIVE")}><XCircle size={13}/> False positive</button>
+                </div>
+              </div>
+            </> : <div className="empty-state detail-empty"><Clock3 size={24}/><b>Select an alert</b><span>Choose an alert to inspect its evidence and response actions.</span></div>}
+          </aside>
+        </div>
+      </section>
+
+      <section className="panel events-panel">
+        <div className="panel-heading"><div><h2>Recent security events</h2><p>Latest normalized events received from the connector.</p></div><span className="record-count">{events.length} EVENTS</span></div>
+        <div className="table-wrap"><table><thead><tr><th>EVENT ID</th><th>EVENT TYPE</th><th>USER</th><th>IP ADDRESS</th><th>RESULT</th><th>TIMESTAMP</th></tr></thead><tbody>
+          {events.slice(0, 12).map(event => <tr key={event.eventId}><td className="mono">{event.eventId}</td><td>{event.eventType}</td><td>{event.userId || "—"}</td><td className="mono">{event.ipAddress || "—"}</td><td><span className={event.status === "FAILED" ? "event-failed" : "event-success"}>{event.status || "RECORDED"}</span></td><td>{formatDate(event.timestamp)}</td></tr>)}
+        </tbody></table>{!events.length && <div className="empty-state">No events collected yet.</div>}</div>
+      </section>
+      <footer>Workspace Sentinel <span>•</span> Interview demo <span>•</span> Remediation is simulation-only</footer>
     </section>
   </main>;
 }
