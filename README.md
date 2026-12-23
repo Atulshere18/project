@@ -15,7 +15,7 @@ A security-monitoring starter built to demonstrate event ingestion, scheduled po
 - Docker Compose configuration and Jest unit tests.
 
 ## Not yet implemented
-Slack slash commands, provider-specific production connectors, real account suspension/locking, and distributed scheduler locks are not implemented yet. Alert management supports listing and status updates; it does not perform account remediation. Slack alert delivery is optional. Snowflake query execution is implemented when credentials are configured and is restricted to one SELECT statement. Do not treat the demo's mock connector or local detection as a production security control.
+Provider-specific production connectors, real account suspension/locking, and distributed scheduler locks are not implemented yet. Slack slash commands support listing recent alerts and changing alert status. Alert management supports listing and status updates; it does not perform account remediation. Slack alert delivery is optional. Snowflake query execution is implemented when credentials are configured and is restricted to one SELECT statement. Do not treat the demo's mock connector or local detection as a production security control.
 
 ## Quick start
 1. Copy `backend/.env.example` to `backend/.env`.
@@ -49,6 +49,20 @@ curl -X POST http://localhost:5000/api/events/ingest \
   -H "Content-Type: application/json" \
   -d '{"events":[]}'
 ```
+
+
+## Slack slash command
+
+Create a Slack slash command (for example `/sentinel`) pointing to `https://YOUR_API_HOST/api/slack/commands`. Set the Slack app's **Signing Secret** as `SLACK_SIGNING_SECRET` in the backend environment, then restart the API. Slack request signatures and a five-minute timestamp window are verified before commands are processed.
+
+Usage:
+- `/sentinel help`
+- `/sentinel list`
+- `/sentinel list OPEN`
+- `/sentinel status ALERT_ID INVESTIGATING`
+- `/sentinel status ALERT_ID RESOLVED`
+
+Responses are ephemeral (visible only to the command user). Status changes are written to the audit log. This command does not lock or suspend real accounts.
 
 ## Docker
 ```bash
