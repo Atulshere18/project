@@ -23,7 +23,7 @@ function getSnowflakeConfig() {
   const required = ["SNOWFLAKE_ACCOUNT", "SNOWFLAKE_USERNAME", "SNOWFLAKE_PASSWORD"];
   const missing = required.filter(key => !process.env[key]);
   if (missing.length) {
-    const error = new Error(\`Snowflake is not configured: \${missing.join(", ")}\`);
+    const error = new Error("Snowflake is not configured: " + missing.join(", "));
     error.code = "SNOWFLAKE_NOT_CONFIGURED";
     throw error;
   }
