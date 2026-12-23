@@ -49,7 +49,7 @@ function executeReadOnlyQuery(sql, { limit = 100 } = {}) {
       if (connectError) return reject(connectError);
 
       connection.execute({
-        sqlText: safeSql,
+        sqlText: `SELECT * FROM (${safeSql}) AS sentinel_result LIMIT ${rowLimit + 1}`,
         timeout: 15000,
         complete: (queryError, statement, rows) => {
           connection.destroy(destroyError => {
