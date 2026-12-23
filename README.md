@@ -1,29 +1,46 @@
 # Workspace Sentinel
 
-Security monitoring, detection and automated response platform for workspace activity.
+A security-monitoring starter built to demonstrate event ingestion, scheduled polling, rule-based detection and an operator dashboard.
 
-## MVP capabilities
-- REST event ingestion with bearer-token configuration, pagination, timeouts and bounded retries
-- Scheduled polling with overlap protection and event idempotency
-- Rule-based brute-force and suspicious-login detection
-- Sensitive-data scanning with redaction
-- Alert management, audit history and simulated remediation
-- Slack and Snowflake adapters with explicit mock modes
-- React dashboard, Docker Compose and tests
+## Implemented in this branch
+- Express API with health check and event listing.
+- Bearer-token protection for the manual event-ingestion endpoint.
+- MongoDB event, alert and audit-log models.
+- Mock security-event connector and scheduled polling.
+- Event de-duplication using provider event IDs.
+- Brute-force detection for repeated failed logins from the same user and IP.
+- Basic sensitive-data pattern scanner.
+- React/Vite dashboard with event listing and manual refresh.
+- Docker Compose configuration and Jest unit tests.
+
+## Not yet implemented
+Slack notifications and slash commands, Snowflake queries, provider-specific production connectors, real account suspension/locking, distributed scheduler locks, and full alert-management workflows are not implemented yet. Do not treat the demo's mock connector or local detection as a production security control.
 
 ## Quick start
 1. Copy `backend/.env.example` to `backend/.env`.
-2. Start MongoDB locally or use Docker Compose.
-3. Run `cd backend && npm install && npm run seed && npm run dev`.
-4. In another terminal run `cd frontend && npm install && npm run dev`.
+2. Set `INGEST_API_TOKEN` to a long random secret. The ingestion endpoint returns 503 when this setting is missing.
+3. Start MongoDB locally, or use Docker Compose.
+4. Run `cd backend && npm install && npm run seed && npm run dev`.
+5. In another terminal run `cd frontend && npm install && npm run dev`.
 
 Backend: http://localhost:5000  
 Frontend: http://localhost:5173
+
+Manual ingestion requires:
+```bash
+curl -X POST http://localhost:5000/api/events/ingest \
+  -H "Authorization: Bearer YOUR_INGEST_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"events":[]}'
+```
 
 ## Docker
 ```bash
 docker compose up --build
 ```
 
+## Tests
+Run `cd backend && npm test`. Tests are included but have not been executed in this environment.
+
 ## Safety
-This is an interview/demo project. Mock mode uses fictional events and simulated account actions. Real Slack, Snowflake or workspace integrations require credentials and provider-specific configuration. Do not commit secrets.
+This is an interview/demo project. Mock mode uses fictional events. No real account action is performed. Keep secrets out of Git and use provider-specific authorization, audit controls and approval workflows before connecting real systems.
