@@ -3,7 +3,7 @@ const PollingLock = require("../models/PollingLock");
 
 const LOCK_NAME = "security-event-polling";
 
-async function acquirePollingLock({ leaseMs = 10 * 60_000, owner = randomUUID() } = {}) {
+async function acquirePollingLock({ leaseMs = Number(process.env.POLL_LOCK_LEASE_MS || 10 * 60_000), owner = randomUUID() } = {}) {
   const now = new Date();
   try {
     const lock = await PollingLock.findOneAndUpdate(
