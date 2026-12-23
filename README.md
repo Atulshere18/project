@@ -56,6 +56,19 @@ curl -X POST http://localhost:5000/api/events/ingest \
 
 
 
+## Alert audit timeline
+
+The alert detail panel includes an investigation timeline backed by `GET /api/alerts/:id/audit`. It displays audit records associated with the selected alert, including status transitions and remediation review activity where those records target the alert ID. Status updates continue to be written to the audit log by the alert service.
+
+Example:
+
+```http
+GET /api/alerts/ALERT_ID/audit?limit=100
+Authorization: Bearer YOUR_INGEST_API_TOKEN
+```
+
+The endpoint is protected by the same demo shared-token middleware as alert management. Production deployments should use authenticated investigator identities and role-based access controls; the current `x-actor` header is a demo attribution field, not verified identity.
+
 ## Alert investigation dashboard
 
 The React dashboard now loads the latest events and alerts, displays open/investigating/critical counts, supports status and text filters, and shows selected alert evidence. Investigators can move alerts to `INVESTIGATING`, `RESOLVED` or `FALSE_POSITIVE`; status changes are sent to the authenticated alert API and recorded in the audit log.
