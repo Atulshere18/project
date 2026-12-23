@@ -6,7 +6,7 @@ A security-monitoring starter built to demonstrate event ingestion, scheduled po
 - Express API with health check and event listing.
 - Bearer-token protection for the manual event-ingestion endpoint.
 - MongoDB event, alert and audit-log models.
-- Mock security-event connector and scheduled polling with MongoDB distributed lease locking and retry/backoff.
+- Configurable REST security connector with cursor pagination (mock fallback), MongoDB distributed lease locking, persisted checkpoints and retry/backoff.
 - Event de-duplication using provider event IDs.
 - Authenticated alert listing and status transitions with audit-log entries.
 - Brute-force detection for repeated failed logins from the same user and IP.
@@ -52,6 +52,30 @@ curl -X POST http://localhost:5000/api/events/ingest \
 
 
 
+
+
+## REST security connector and cursor pagination
+
+Set `SECURITY_API_URL` and `SECURITY_API_TOKEN` in the backend environment to use the generic REST connector instead of the mock connector. The provider response contract is:
+
+```json
+{
+  "events": [
+    {
+      "eventId": "provider-event-123",
+      "eventType": "LOGIN",
+      "userId": "user-123",
+      "ipAddress": "203.0.113.20",
+      "status": "FAILED",
+      "timestamp": "2026-12-23T10:00:00.000Z",
+      "metadata": {}
+    }
+  ],
+  "next_cursor": "opaque-provider-cursor-or-null"
+}
+```
+
+The connector sends the opaque cursor as a `cursor` query parameter, authenticates with a Bearer token, follows up to `SECURITY_API_MAX_PAGES` per run, and uses a request timeout. The last successfully ingested cursor is persisted in MongoDB; it is advanced only after ingestion succeeds. If a poll fails, the prior cursor remains, so the next run safely refetches the page. Unique provider event IDs prevent duplicate event records. When the REST settings are absent, the demo mock connector is used.
 
 ## Polling reliability
 
