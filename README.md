@@ -55,6 +55,22 @@ curl -X POST http://localhost:5000/api/events/ingest \
 
 
 
+
+## Alert investigation dashboard
+
+The React dashboard now loads the latest events and alerts, displays open/investigating/critical counts, supports status and text filters, and shows selected alert evidence. Investigators can move alerts to `INVESTIGATING`, `RESOLVED` or `FALSE_POSITIVE`; status changes are sent to the authenticated alert API and recorded in the audit log.
+
+### Frontend setup
+
+```bash
+cd frontend
+cp .env.example .env
+npm install
+npm run dev
+```
+
+Set `VITE_API_URL` to the backend API base URL. For local demo use only, set `VITE_SENTINEL_API_TOKEN` to the same value as backend `INGEST_API_TOKEN`, because the alert endpoints currently use that shared-token middleware. **Vite environment variables are public in the browser bundle. Never put a privileged or production secret in this variable.** A production deployment should replace this demo token with user authentication and server-side authorization (or a backend-for-frontend session) before exposing alert management.
+
 ## Detection rules
 
 The ingestion pipeline currently evaluates three detection families:
