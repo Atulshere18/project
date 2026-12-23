@@ -54,6 +54,26 @@ curl -X POST http://localhost:5000/api/events/ingest \
 
 
 
+
+## Detection rules
+
+The ingestion pipeline currently evaluates three detection families:
+
+- **Brute force:** five or more failed login events for the same user and IP within the configured five-minute window.
+- **Impossible travel:** two successful login events for one user with valid `metadata.location.latitude` and `metadata.location.longitude` coordinates, at least 500 km apart and implying travel above 900 km/h within 24 hours. This is a risk signal, not proof of account compromise; VPNs, proxies, shared accounts and inaccurate geo-IP data can produce false positives.
+- **Sensitive data:** scans newly ingested event metadata for email, Indian PAN, phone and password-assignment patterns. Alerts store finding types and counts only, never the matched values.
+
+Example location metadata:
+
+```json
+{
+  "location": { "latitude": 19.076, "longitude": 72.8777 },
+  "device": "browser"
+}
+```
+
+Impossible-travel detection requires the provider to supply trustworthy coordinates. The demo does not infer precise location from IP addresses. Detection thresholds are currently defaults in the detector and should be tuned against real provider data before production use.
+
 ## REST security connector and cursor pagination
 
 Set `SECURITY_API_URL` and `SECURITY_API_TOKEN` in the backend environment to use the generic REST connector instead of the mock connector. The provider response contract is:
