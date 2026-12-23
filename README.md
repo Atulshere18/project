@@ -15,7 +15,7 @@ A security-monitoring starter built to demonstrate event ingestion, scheduled po
 - Docker Compose configuration and Jest unit tests.
 
 ## Not yet implemented
-Provider-specific production connectors, real account suspension/locking, and distributed scheduler locks are not implemented yet. Slack slash commands support listing recent alerts and changing alert status. Alert management supports listing and status updates; it does not perform account remediation. Slack alert delivery is optional. Snowflake query execution is implemented when credentials are configured and is restricted to one SELECT statement. Do not treat the demo's mock connector or local detection as a production security control.
+Provider-specific production connectors, real account suspension/locking, and distributed scheduler locks are not implemented yet. An approval-gated remediation simulation is available. Slack slash commands support listing recent alerts and changing alert status. Alert management supports listing and status updates; it does not perform account remediation. Slack alert delivery is optional. Snowflake query execution is implemented when credentials are configured and is restricted to one SELECT statement. Do not treat the demo's mock connector or local detection as a production security control.
 
 ## Quick start
 1. Copy `backend/.env.example` to `backend/.env`.
@@ -50,6 +50,29 @@ curl -X POST http://localhost:5000/api/events/ingest \
   -d '{"events":[]}'
 ```
 
+
+
+## Remediation approval workflow (simulation only)
+
+A detection can create a remediation request, but it never directly locks or suspends an account. The request is pending until a separately authenticated admin reviews it.
+
+Request a temporary lock simulation:
+```bash
+curl -X POST http://localhost:5000/api/remediation/alerts/ALERT_ID/requests \
+  -H "Authorization: Bearer YOUR_INGEST_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"action":"TEMPORARY_LOCK","reason":"Repeated failed logins from the same IP"}'
+```
+
+Approve or reject with the separate admin token:
+```bash
+curl -X POST http://localhost:5000/api/remediation/requests/REQUEST_ID/review \
+  -H "Authorization: Bearer YOUR_ADMIN_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"decision":"APPROVE"}'
+```
+
+Supported actions: `TEMPORARY_LOCK`, `SUSPEND_ACCOUNT`. Supported decisions: `APPROVE`, `REJECT`. An approval ends in `SIMULATED` and writes an audit record; no provider API is called and no real account is changed. Set a distinct `ADMIN_API_TOKEN` in the backend environment before enabling reviews.
 
 ## Slack slash command
 
