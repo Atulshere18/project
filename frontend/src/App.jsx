@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import axios from "axios";
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, PieChart, Pie, Cell } from "recharts";
 import {
   Activity, AlertCircle, AlertTriangle, Check, ChevronRight, CircleDot,
   Clock3, Database, Filter, RefreshCw, Search, ShieldCheck, ShieldAlert,
@@ -73,6 +74,31 @@ export default function App() {
       .filter(Boolean).join(" ").toLowerCase();
     return matchesStatus && haystack.includes(search.toLowerCase());
   }), [alerts, filter, search]);
+
+  const analytics = useMemo(() => {
+    const days = Array.from({ length: 7 }, (_, index) => {
+      const date = new Date();
+      date.setHours(0, 0, 0, 0);
+      date.setDate(date.getDate() - (6 - index));
+      return { date, label: date.toLocaleDateString(undefined, { weekday: "short" }), successful: 0, failed: 0 };
+    });
+    for (const event of events) {
+      const timestamp = new Date(event.timestamp);
+      if (Number.isNaN(timestamp.getTime())) continue;
+      const day = days.find(item => item.date.toDateString() === timestamp.toDateString());
+      if (!day) continue;
+      if (event.status === "FAILED") day.failed += 1;
+      else if (event.status === "SUCCESS") day.successful += 1;
+    }
+    const severity = ["CRITICAL", "HIGH", "MEDIUM", "LOW"].map(level => ({
+      name: level,
+      value: alerts.filter(alert => String(alert.severity || "LOW").toUpperCase() === level).length
+    })).filter(item => item.value > 0);
+    const categories = [...new Set(alerts.map(alert => alert.category || "OTHER"))]
+      .map(name => ({ name, value: alerts.filter(alert => (alert.category || "OTHER") === name).length }))
+      .sort((a, b) => b.value - a.value).slice(0, 5);
+    return { days, severity, categories };
+  }, [events, alerts]);
 
   const counts = useMemo(() => ({
     open: alerts.filter(a => a.status === "OPEN").length,
@@ -178,6 +204,45 @@ export default function App() {
               </div>
             </> : <div className="empty-state detail-empty"><Clock3 size={24}/><b>Select an alert</b><span>Choose an alert to inspect its evidence and response actions.</span></div>}
           </aside>
+        </div>
+      </section>
+
+      <section className="analytics-grid">
+        <article className="panel chart-panel">
+          <div className="panel-heading"><div><h2>Event activity · last 7 days</h2><p>Successful and failed events from the latest 100 records.</p></div><span className="record-count">EVENTS</span></div>
+          <div className="chart-area">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={analytics.days} margin={{ top: 12, right: 8, left: -22, bottom: 0 }}>
+                <CartesianGrid stroke="#263649" strokeDasharray="3 3" vertical={false}/>
+                <XAxis dataKey="label" tick={{ fill: "#8497aa", fontSize: 10 }} axisLine={false} tickLine={false}/>
+                <YAxis allowDecimals={false} tick={{ fill: "#8497aa", fontSize: 9 }} axisLine={false} tickLine={false}/>
+                <Tooltip contentStyle={{ background: "#101c2a", border: "1px solid #31465a", borderRadius: 7, color: "#e5edf5", fontSize: 11 }}/>
+                <Bar dataKey="successful" name="Successful" fill="#55c99c" radius={[3,3,0,0]}/>
+                <Bar dataKey="failed" name="Failed" fill="#e17c82" radius={[3,3,0,0]}/>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="chart-legend"><span><i className="legend-success"/>Successful</span><span><i className="legend-failed"/>Failed</span></div>
+        </article>
+        <article className="panel chart-panel">
+          <div className="panel-heading"><div><h2>Alert severity</h2><p>Distribution across loaded alerts.</p></div><span className="record-count">{alerts.length} TOTAL</span></div>
+          <div className="chart-area severity-chart">
+            {analytics.severity.length ? <ResponsiveContainer width="100%" height="100%">
+              <PieChart><Pie data={analytics.severity} dataKey="value" nameKey="name" innerRadius={54} outerRadius={82} paddingAngle={3}>
+                {analytics.severity.map((item, index) => <Cell key={item.name} fill={["#e17c82", "#e5a16c", "#d6bd75", "#69a9cc"][index]}/>)}
+              </Pie><Tooltip contentStyle={{ background: "#101c2a", border: "1px solid #31465a", borderRadius: 7, color: "#e5edf5", fontSize: 11 }}/></PieChart>
+            </ResponsiveContainer> : <div className="chart-empty">No alert data available</div>}
+          </div>
+          <div className="severity-breakdown">{analytics.severity.map((item, index) => <span key={item.name}><i style={{ background: ["#e17c82", "#e5a16c", "#d6bd75", "#69a9cc"][index] }}/>{item.name} <b>{item.value}</b></span>)}</div>
+        </article>
+      </section>
+
+      <section className="panel category-panel">
+        <div className="panel-heading"><div><h2>Top detection categories</h2><p>Most common alert categories in the loaded alert set.</p></div></div>
+        <div className="category-bars">
+          {analytics.categories.length ? analytics.categories.map(item => <div className="category-row" key={item.name}>
+            <span>{item.name.replaceAll("_", " ")}</span><div className="category-track"><i style={{ width: `${Math.max(5, item.value / Math.max(...analytics.categories.map(x => x.value)) * 100)}%` }}/></div><b>{item.value}</b>
+          </div>) : <div className="chart-empty">No detection categories available yet.</div>}
         </div>
       </section>
 
