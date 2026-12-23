@@ -8,13 +8,14 @@ A security-monitoring starter built to demonstrate event ingestion, scheduled po
 - MongoDB event, alert and audit-log models.
 - Mock security-event connector and scheduled polling.
 - Event de-duplication using provider event IDs.
+- Authenticated alert listing and status transitions with audit-log entries.
 - Brute-force detection for repeated failed logins from the same user and IP.
 - Basic sensitive-data pattern scanner.
 - React/Vite dashboard with event listing and manual refresh.
 - Docker Compose configuration and Jest unit tests.
 
 ## Not yet implemented
-Slack slash commands, provider-specific production connectors, real account suspension/locking, distributed scheduler locks, and full alert-management workflows are not implemented yet. Slack alert delivery is optional. Snowflake query execution is implemented when credentials are configured and is restricted to one SELECT statement. Do not treat the demo's mock connector or local detection as a production security control.
+Slack slash commands, provider-specific production connectors, real account suspension/locking, and distributed scheduler locks are not implemented yet. Alert management supports listing and status updates; it does not perform account remediation. Slack alert delivery is optional. Snowflake query execution is implemented when credentials are configured and is restricted to one SELECT statement. Do not treat the demo's mock connector or local detection as a production security control.
 
 ## Quick start
 1. Copy `backend/.env.example` to `backend/.env`.
@@ -25,6 +26,21 @@ Slack slash commands, provider-specific production connectors, real account susp
 
 Backend: http://localhost:5000  
 Frontend: http://localhost:5173
+
+
+Alert management uses the same bearer token as ingestion:
+
+```bash
+curl "http://localhost:5000/api/alerts?status=OPEN" \
+  -H "Authorization: Bearer YOUR_INGEST_API_TOKEN"
+
+curl -X PATCH http://localhost:5000/api/alerts/ALERT_ID/status \
+  -H "Authorization: Bearer YOUR_INGEST_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"status":"INVESTIGATING"}'
+```
+
+Allowed statuses: `OPEN`, `INVESTIGATING`, `RESOLVED`, `FALSE_POSITIVE`. Status changes are recorded in `AuditLog`.
 
 Manual ingestion requires:
 ```bash
